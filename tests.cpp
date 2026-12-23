@@ -1,0 +1,91 @@
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include "input.hpp"
+#include "order_book.hpp"
+#include "tests.hpp"
+using namespace std;
+
+static void check(bool passed, const string& name) {
+    cout << (passed ? "PASS: " : "FAIL: ") << name << "\n";
+}
+
+static bool isTrade(const Trade& t, int restingId, int price, int quantity) {
+    return t.restingId == restingId && t.price == price && t.quantity == quantity;
+}
+
+static bool accepts(const string& text) {
+    stringstream words(text);
+    int value;
+    return readNumber(words, value) && nothingLeft(words);
+}
+
+// Each test gets its own empty book
+void runTests() {
+    {
+        OrderBook book;
+        book.addOrder({1, false, 500, 100});
+        auto t = book.addOrder({2, true, 500, 100});
+        check(t.size() == 1 && isTrade(t[0], 1, 500, 100) && book.isEmpty(),
+              "full match");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, true, 500, 100});
+        auto t = book.addOrder({2, false, 499, 60});
+        check(t.size() == 1 && isTrade(t[0], 1, 500, 60) &&
+              book.restingCount() == 1 && book.quantityOf(1) == 40, "partial fill");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, false, 500, 50});
+        book.addOrder({2, false, 500, 50});
+        auto t = book.addOrder({3, true, 500, 70});
+        check(t.size() == 2 && isTrade(t[0], 1, 500, 50) &&
+              isTrade(t[1], 2, 500, 20), "time priority");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, false, 501, 50});
+        book.addOrder({2, false, 500, 50});
+        auto t = book.addOrder({3, true, 501, 70});
+        check(t.size() == 2 && isTrade(t[0], 2, 500, 50) &&
+              isTrade(t[1], 1, 501, 20), "price priority");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, true, 500, 100});
+        bool cancelled = book.cancelOrder(1);
+        auto t = book.addOrder({2, false, 500, 100});
+        check(cancelled && t.empty() && book.restingCount() == 1 &&
+              book.quantityOf(2) == 100, "cancel");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, false, 500, 3});
+        book.addOrder({2, false, 900, 2});
+        auto t = book.addOrder({3, true, 0, 7}, true);  // market buy
+        check(t.size() == 2 && isTrade(t[0], 1, 500, 3) &&
+              isTrade(t[1], 2, 900, 2) && book.isEmpty(), "market order");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, false, 500, 10});
+        book.addOrder({2, false, 500, 10});
+        book.addOrder({3, false, 500, 10});
+        bool cancelled = book.cancelOrder(2);
+        auto t = book.addOrder({4, true, 500, 20});
+        check(cancelled && t.size() == 2 && isTrade(t[0], 1, 500, 10) &&
+              isTrade(t[1], 3, 500, 10), "cancel middle of queue");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, false, 500, 10});
+        book.addOrder({2, true, 500, 10});
+        check(!book.cancelOrder(1) && book.isEmpty(), "cannot cancel a filled order");
+    }
+    check(accepts("45") && !accepts("3.7") && !accepts("-5") &&
+          !accepts("0") && !accepts("hello") && !accepts("3 hello") &&
+          !accepts("9999999999"), "input checking");
+}

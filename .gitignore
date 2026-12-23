@@ -1,0 +1,4 @@
+*.exe
+main_v*.cpp
+main_before_split.cpp
+maptest.cpp
