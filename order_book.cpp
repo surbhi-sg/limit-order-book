@@ -4,8 +4,29 @@
 #include "order_book.hpp"
 using namespace std;
 
-vector<Trade> OrderBook::addOrder(Order incoming, bool isMarket) {
+// Is enough quantity available at acceptable prices? Changes nothing.
+bool OrderBook::canFill(const Order& incoming, bool isMarket) const {
+    const Side& others = incoming.isBuy ? sells : buys;
+    long long available = 0;
+
+    for (const auto& level : others) {
+        int price = level.first;
+        bool acceptable = isMarket ||
+            (incoming.isBuy ? price <= incoming.price : price >= incoming.price);
+        if (!acceptable) continue;
+
+        for (const Order& o : level.second) {
+            available += o.quantity;
+            if (available >= incoming.quantity) return true;
+        }
+    }
+    return false;
+}
+
+vector<Trade> OrderBook::addOrder(Order incoming, bool isMarket, TimeInForce tif) {
     vector<Trade> trades;
+    if (tif == TimeInForce::FOK && !canFill(incoming, isMarket)) return trades;
+
     Side& others = incoming.isBuy ? sells : buys;
 
     while (incoming.quantity > 0 && !others.empty()) {
@@ -29,8 +50,8 @@ vector<Trade> OrderBook::addOrder(Order incoming, bool isMarket) {
         if (level->second.empty()) others.erase(level);
     }
 
-    // Only limit orders wait in the book
-    if (!isMarket && incoming.quantity > 0) {
+    // Only GTC limit orders wait in the book
+    if (!isMarket && tif == TimeInForce::GTC && incoming.quantity > 0) {
         Side& own = incoming.isBuy ? buys : sells;
         list<Order>& line = own[incoming.price];
         line.push_back(incoming);

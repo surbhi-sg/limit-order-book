@@ -7,7 +7,8 @@
 
 class OrderBook {
 public:
-    std::vector<Trade> addOrder(Order incoming, bool isMarket = false);
+    std::vector<Trade> addOrder(Order incoming, bool isMarket = false,
+                                TimeInForce tif = TimeInForce::GTC);
     bool cancelOrder(int id);   // fast, uses the index
     bool cancelByScan(int id);  // slow, only for comparison
     void print() const;
@@ -26,6 +27,7 @@ private:
         std::list<Order>::iterator position;
     };
 
+    bool canFill(const Order& incoming, bool isMarket) const;
     bool removeByScan(Side& side, int id);
 
     Side buys;

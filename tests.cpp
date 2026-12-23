@@ -88,4 +88,29 @@ void runTests() {
     check(accepts("45") && !accepts("3.7") && !accepts("-5") &&
           !accepts("0") && !accepts("hello") && !accepts("3 hello") &&
           !accepts("9999999999"), "input checking");
+    {
+        OrderBook book;
+        book.addOrder({1, false, 38, 5});
+        auto t = book.addOrder({2, true, 45, 7}, false, TimeInForce::IOC);
+        check(t.size() == 1 && isTrade(t[0], 1, 38, 5) && book.isEmpty(),
+              "IOC cancels the rest");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, false, 38, 5});
+        book.addOrder({2, false, 50, 5});  // too expensive to count
+        auto t = book.addOrder({3, true, 45, 7}, false, TimeInForce::FOK);
+        check(t.empty() && book.restingCount() == 2 &&
+              book.quantityOf(1) == 5 && book.quantityOf(2) == 5,
+              "FOK does nothing if it cannot fill");
+    }
+    {
+        OrderBook book;
+        book.addOrder({1, false, 38, 5});
+        book.addOrder({2, false, 40, 5});
+        auto t = book.addOrder({3, true, 45, 7}, false, TimeInForce::FOK);
+        check(t.size() == 2 && isTrade(t[0], 1, 38, 5) &&
+              isTrade(t[1], 2, 40, 2) && book.quantityOf(2) == 3,
+              "FOK fills across prices");
+    }
 }

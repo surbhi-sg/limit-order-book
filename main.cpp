@@ -9,12 +9,16 @@
 #include "tests.hpp"
 using namespace std;
 
-static void printTrades(const vector<Trade>& trades) {
+static void printResult(const vector<Trade>& trades, int wanted, bool canRest) {
+    int filled = 0;
     for (const Trade& t : trades) {
         cout << "Trade: " << t.quantity << " shares at " << t.price
              << " (order " << t.incomingId << " with order "
              << t.restingId << ")\n";
+        filled += t.quantity;
     }
+    if (!canRest && filled < wanted)
+        cout << "Cancelled unfilled: " << wanted - filled << "\n";
 }
 
 int main() {
@@ -25,8 +29,8 @@ int main() {
     int nextId = 1;
     string line;
 
-    cout << "Commands: BUY price qty | SELL price qty | MBUY qty | MSELL qty\n";
-    cout << "          CANCEL id | BOOK | BENCH | EXIT\n";
+    cout << "Commands: BUY price qty [IOC|FOK] | SELL price qty [IOC|FOK]\n";
+    cout << "          MBUY qty | MSELL qty | CANCEL id | BOOK | BENCH | EXIT\n";
 
     while (true) {
         cout << "> ";
@@ -38,26 +42,32 @@ int main() {
 
         if (command == "BUY" || command == "SELL") {
             int price, quantity;
-            if (readNumber(words, price) && readNumber(words, quantity) &&
-                nothingLeft(words)) {
+            TimeInForce tif = TimeInForce::GTC;
+            bool valid = readNumber(words, price) && readNumber(words, quantity);
+
+            string option;
+            if (valid && words >> option) {
+                if (option == "IOC") tif = TimeInForce::IOC;
+                else if (option == "FOK") tif = TimeInForce::FOK;
+                else valid = false;
+            }
+
+            if (valid && nothingLeft(words)) {
                 cout << "Order " << nextId << " accepted\n";
-                printTrades(book.addOrder({nextId, command == "BUY", price, quantity}));
+                auto trades = book.addOrder(
+                    {nextId, command == "BUY", price, quantity}, false, tif);
+                printResult(trades, quantity, tif == TimeInForce::GTC);
                 nextId++;
             } else {
-                cout << "Use: " << command << " price qty (whole numbers above 0)\n";
+                cout << "Use: " << command << " price qty [IOC|FOK]\n";
             }
         } else if (command == "MBUY" || command == "MSELL") {
             int quantity;
             if (readNumber(words, quantity) && nothingLeft(words)) {
                 cout << "Order " << nextId << " accepted\n";
-                vector<Trade> trades =
+                auto trades =
                     book.addOrder({nextId, command == "MBUY", 0, quantity}, true);
-                printTrades(trades);
-
-                int filled = 0;
-                for (const Trade& t : trades) filled += t.quantity;
-                if (filled < quantity)
-                    cout << "Cancelled unfilled: " << quantity - filled << "\n";
+                printResult(trades, quantity, false);
                 nextId++;
             } else {
                 cout << "Use: " << command << " qty (a whole number above 0)\n";
@@ -73,7 +83,7 @@ int main() {
         } else if (command == "BOOK" && nothingLeft(words)) {
             book.print();
         } else if (command == "BENCH" && nothingLeft(words)) {
-            runBenchmarks();  // uses its own books, so yours is untouched
+            runBenchmarks();
         } else if (command == "EXIT" && nothingLeft(words)) {
             break;
         } else {

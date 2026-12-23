@@ -1,5 +1,8 @@
 #pragma once
 
+// What to do with quantity that can't trade right away
+enum class TimeInForce { GTC, IOC, FOK };
+
 struct Order {
     int id;
     bool isBuy;    // true = buyer, false = seller
