@@ -33,7 +33,7 @@ Mean microseconds per operation, one run, on a laptop:
 
 Scan times are averages while the book empties.
 
-Processor -> AMD Ryzen 5 8645HS w/ Radeon 760M Graphics (4.30 GHz)
+Processor -> AMD Ryzen 5 8645HS w/ Radeon 760M Graphics (4.30 GHz);
 RAM -> 16.0 GB (15.2 GB usable)
 
 ## Limitations
