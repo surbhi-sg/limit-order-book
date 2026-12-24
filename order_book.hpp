@@ -18,8 +18,11 @@ public:
     int quantityOf(int id) const;  // 0 if not waiting
 
 private:
-    // price -> orders at that price, oldest first
-    using Side = std::map<int, std::list<Order>>;
+    struct Level {
+        long long totalQuantity = 0;  // the number on the lid
+        std::list<Order> orders;      // oldest first
+    };
+    using Side = std::map<int, Level>;  // price -> level
 
     struct Location {
         bool isBuy;

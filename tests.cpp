@@ -113,4 +113,16 @@ void runTests() {
               isTrade(t[1], 2, 40, 2) && book.quantityOf(2) == 3,
               "FOK fills across prices");
     }
+    {
+        OrderBook book;
+        book.addOrder({1, false, 500, 10});
+        book.addOrder({2, false, 500, 10});
+        book.addOrder({3, true, 500, 4});  // partial fill
+        book.cancelOrder(2);               // only 6 remain
+        auto tooMany = book.addOrder({4, true, 500, 7}, false, TimeInForce::FOK);
+        auto exact = book.addOrder({5, true, 500, 6}, false, TimeInForce::FOK);
+        check(tooMany.empty() && exact.size() == 1 &&
+              isTrade(exact[0], 1, 500, 6) && book.isEmpty(),
+              "level totals stay correct");
+    }
 }

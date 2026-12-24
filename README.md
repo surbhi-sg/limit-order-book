@@ -7,40 +7,50 @@ A small matching engine that uses price-time priority. Built for learning.
 - GTC, IOC (Immediate-or-Cancel) and FOK (Fill-or-Kill)
 - Trades execute at the resting order's price
 - Strict input validation
-- Twelve built-in tests and a benchmark command
+- Thirteen built-in tests and a latency benchmark (mean, p50, p99, p99.9)
 
 ## Design
 - `std::map` of price levels, so the best price is at one end
 - `std::list` per level, so the oldest order is served first
 - `std::unordered_map` from order ID to position, for fast cancel
-- FOK checks available quantity before matching, so it never half-fills
+- A running total per level, so FOK checks levels instead of every order
 
 ## Build and run
+Needs an x86 processor, because the benchmark reads the timestamp counter.
 ```
-g++ -std=c++17 -O2 -Wall -Wextra main.cpp order_book.cpp input.cpp tests.cpp benchmark.cpp -o main
+g++ -std=c++17 -O2 -msse2 -Wall -Wextra main.cpp order_book.cpp input.cpp tests.cpp benchmark.cpp -o main
 ./main
 ```
 
 ## Commands
 `BUY price qty [IOC|FOK]`, `SELL price qty [IOC|FOK]`, `MBUY qty`, `MSELL qty`, `CANCEL id`, `BOOK`, `BENCH`, `EXIT`
 
-## Benchmark
-Mean microseconds per operation, one run on a laptop, measured before IOC and FOK were added:
+## Benchmarks
+- Processor: AMD Ryzen 5 8645HS with Radeon 760M Graphics (4.30 GHz)
+- RAM: 16.0 GB (15.2 GB usable)
+- Compiler: MinGW GCC 6.3.0, 32-bit, `-O2 -msse2`
 
-| Waiting orders | Match | Cancel (scan) | Cancel (index) |
-|---|---|---|---|
-| 100 | 0.065 | 0.213 | 0.083 |
-| 1,000 | 0.062 | 0.432 | 0.076 |
-| 10,000 | 0.062 | 10.132 | 0.092 |
+Two runs. Times include about 20 ns of timer overhead.
 
-- Processor -> AMD Ryzen 5 8645HS w/ Radeon 760M Graphics (4.30 GHz)
-- RAM -> 16.0 GB (15.2 GB usable)
+### FOK rejection, before and after per-level totals (100 price levels at most)
+| Waiting orders | p50 before | p50 after | p99 before | p99 after |
+|---|---|---|---|---|
+| 100 | 0.62 µs | 0.46-0.47 µs | 0.69 µs | 0.87-1.18 µs |
+| 1,000 | 1.8 µs | 0.47 µs | 4.8-6.7 µs | 0.84-0.86 µs |
+| 10,000 | 51-52 µs | 0.47 µs | 129-130 µs | 0.66 µs |
 
-Scan times are averages while the book empties. FOK is not benchmarked.
+### Current matching and cancel latency (100 to 10,000 orders)
+| Operation | p50 | p99 |
+|---|---|---|
+| Match | 60-70 ns | 80-463 ns |
+| Cancel | 100-111 ns | 321-432 ns |
+
+### Why cancel uses an index
+At 10,000 orders, an earlier mean-time benchmark measured about 10 µs per cancel by scanning and about 0.09 µs with the index.
 
 ## Limitations
 - Single symbol, single thread, in memory only
 - Whole-rupee prices
-- FOK check is O(n) in the worst case
-- Averages only, no p50 or p99 yet
+- FOK check is still linear in the number of price levels
+- p99 and p99.9 vary noticeably between runs
 - Not a production trading system
