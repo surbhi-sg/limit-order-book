@@ -2,6 +2,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include "commands.hpp"
 #include "input.hpp"
 #include "order_book.hpp"
 #include "tests.hpp"
@@ -137,4 +138,20 @@ void runTests() {
           priceOf("499.") == -1 && priceOf(".5") == -1 &&
           priceOf("0.00") == -1 && formatPrice(49905) == "499.05",
           "paise prices");
+    {
+        Session original;
+        ostringstream quiet;
+        stringstream journal;
+        for (const char* line : {"SELL 499.05 5", "BUY 499 5", "BUY 499.50 3",
+                                 "BUY 600 99 FOK", "CANCEL 2", "MBUY 1",
+                                 "CANCEL 99", "BUY hello"})
+            if (execute(original, line, quiet)) journal << line << "\n";
+
+        Session restored;
+        int applied = replay(restored, journal);
+        check(applied == 6 && restored.nextId == original.nextId &&
+              restored.book.restingCount() == 1 &&
+              restored.book.quantityOf(1) == 1 &&
+              original.book.quantityOf(1) == 1, "replay rebuilds the book");
+    }
 }
