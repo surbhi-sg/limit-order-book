@@ -21,6 +21,13 @@ static bool accepts(const string& text) {
     return readNumber(words, value) && nothingLeft(words);
 }
 
+// Price in paise, or -1 if rejected
+static int priceOf(const string& text) {
+    stringstream words(text);
+    int paise;
+    return readPrice(words, paise) && nothingLeft(words) ? paise : -1;
+}
+
 // Each test gets its own empty book
 void runTests() {
     {
@@ -125,4 +132,9 @@ void runTests() {
               isTrade(exact[0], 1, 500, 6) && book.isEmpty(),
               "level totals stay correct");
     }
+    check(priceOf("499.05") == 49905 && priceOf("499.5") == 49950 &&
+          priceOf("499") == 49900 && priceOf("499.005") == -1 &&
+          priceOf("499.") == -1 && priceOf(".5") == -1 &&
+          priceOf("0.00") == -1 && formatPrice(49905) == "499.05",
+          "paise prices");
 }

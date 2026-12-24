@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <iostream>
 #include <iterator>
+#include "input.hpp"
 #include "order_book.hpp"
 using namespace std;
 
@@ -102,10 +103,12 @@ void OrderBook::print() const {
     cout << "--- Book ---\n";
     for (const auto& level : sells)  // lowest price first
         for (const Order& o : level.second.orders)
-            cout << "SELL #" << o.id << ": " << o.quantity << " @ " << o.price << "\n";
+            cout << "SELL #" << o.id << ": " << o.quantity << " @ "
+                 << formatPrice(o.price) << "\n";
     for (auto level = buys.rbegin(); level != buys.rend(); ++level)  // highest first
         for (const Order& o : level->second.orders)
-            cout << "BUY  #" << o.id << ": " << o.quantity << " @ " << o.price << "\n";
+            cout << "BUY  #" << o.id << ": " << o.quantity << " @ "
+                 << formatPrice(o.price) << "\n";
 }
 
 bool OrderBook::isEmpty() const {

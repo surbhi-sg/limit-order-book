@@ -12,7 +12,7 @@ using namespace std;
 static void printResult(const vector<Trade>& trades, int wanted, bool canRest) {
     int filled = 0;
     for (const Trade& t : trades) {
-        cout << "Trade: " << t.quantity << " shares at " << t.price
+        cout << "Trade: " << t.quantity << " shares at " << formatPrice(t.price)
              << " (order " << t.incomingId << " with order "
              << t.restingId << ")\n";
         filled += t.quantity;
@@ -43,7 +43,7 @@ int main() {
         if (command == "BUY" || command == "SELL") {
             int price, quantity;
             TimeInForce tif = TimeInForce::GTC;
-            bool valid = readNumber(words, price) && readNumber(words, quantity);
+            bool valid = readPrice(words, price) && readNumber(words, quantity);
 
             string option;
             if (valid && words >> option) {
